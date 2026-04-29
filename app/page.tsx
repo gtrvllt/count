@@ -1,65 +1,104 @@
-import Image from "next/image";
+"use client";
+
+import { useState, useEffect, useRef } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { useEntries } from "@/hooks/use-entries";
+import { getTodayDate, formatDateLong } from "@/lib/utils";
+
+const FONT_SIZE = "clamp(64px, 14vw, 200px)";
+const BASE_CLS = "font-mono font-thin tabular-nums leading-none text-center w-full";
 
 export default function Home() {
+  const { todayEntry, upsertEntry, isLoaded } = useEntries();
+  const [isEditing, setIsEditing] = useState(false);
+  const [inputValue, setInputValue] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (todayEntry) setInputValue(String(todayEntry.value));
+  }, [todayEntry]);
+
+  useEffect(() => {
+    if (isEditing) requestAnimationFrame(() => inputRef.current?.focus());
+  }, [isEditing]);
+
+  function commit() {
+    const num = parseInt(inputValue, 10);
+    if (!isNaN(num)) {
+      upsertEntry(getTodayDate(), num);
+    } else if (todayEntry) {
+      setInputValue(String(todayEntry.value));
+    } else {
+      setInputValue("");
+    }
+    setIsEditing(false);
+  }
+
+  function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter") e.currentTarget.blur();
+    if (e.key === "Escape") {
+      setInputValue(todayEntry ? String(todayEntry.value) : "");
+      setIsEditing(false);
+    }
+  }
+
+  if (!isLoaded) return null;
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="flex-1 flex flex-col">
+      <div className="px-8 pt-8">
+        <p className="text-subtle text-[10px] tracking-[0.25em] uppercase font-mono">
+          {formatDateLong(getTodayDate())}
+        </p>
+      </div>
+
+      <div className="flex-1 flex flex-col items-center justify-center px-8 gap-6">
+        <div className="w-full">
+          <AnimatePresence mode="wait" initial={false}>
+            {isEditing ? (
+              <motion.input
+                key="input"
+                ref={inputRef}
+                type="number"
+                value={inputValue}
+                onChange={(e) => setInputValue(e.target.value)}
+                onBlur={commit}
+                onKeyDown={handleKeyDown}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.1 }}
+                style={{ fontSize: FONT_SIZE }}
+                placeholder="0"
+                className={`${BASE_CLS} text-foreground bg-transparent outline-none caret-accent placeholder:text-subtle [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`}
+              />
+            ) : (
+              <motion.button
+                key="display"
+                onClick={() => setIsEditing(true)}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.1 }}
+                style={{ fontSize: FONT_SIZE }}
+                className={`${BASE_CLS} cursor-text transition-colors duration-200 ${
+                  todayEntry ? "text-foreground hover:text-muted" : "text-subtle hover:text-muted"
+                }`}
+              >
+                {todayEntry ? todayEntry.value.toLocaleString("fr-FR") : "—"}
+              </motion.button>
+            )}
+          </AnimatePresence>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+
+        <p className="text-subtle text-[10px] tracking-[0.3em] uppercase font-mono">
+          {isEditing
+            ? "↵ enregistrer  ·  esc annuler"
+            : todayEntry
+            ? "enregistré aujourd'hui"
+            : "cliquer pour saisir"}
+        </p>
+      </div>
+    </main>
   );
 }
